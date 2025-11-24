@@ -1,0 +1,90 @@
+---
+title: "Assignment 4"
+author: "Sophia DiClemente"
+date: "2025-11-24"
+output: html_document
+---
+
+## Model 1
+# Research Quesiton
+Does species richness vary with latitude? 
+
+```{r}
+library(tidyverse)
+library(readr)
+
+mangrove_data <- read.csv("~/Downloads/Cannicci_et_al_Final_dataset_4.0-2.txt", 
+                          stringsAsFactors = FALSE)
+str(mangrove_data)
+head(mangrove_data)
+mangrove_data <- mangrove_data %>%
+  mutate(
+    Region = as.factor(Region),
+    Zoogeogr.Region = as.factor(Zoogeogr.Region),
+    Country = as.factor(Country),
+    Tidal.Regime = as.factor(Tidal.Regime),
+    Habitat = as.factor(Habitat),
+    Phylum = as.factor(Phylum),
+    class.orded = as.factor(class.orded)
+  )
+site_summary <- mangrove_data %>%
+  group_by(site.., Location, Latitude, Longitude, Region, 
+           Zoogeogr.Region, Country, Tidal.Regime) %>%
+  summarise(
+    species_richness = n(),
+    n_crustacea = sum(Phylum == "Crustacea", na.rm = TRUE),
+    n_mollusca = sum(Phylum == "Mollusca", na.rm = TRUE),
+    prop_crustacea = n_crustacea / species_richness,
+    n_burrowers = sum(Burrowing == 1, na.rm = TRUE),
+    n_leaf_feeders = sum(Fresh.mangrove.leaves.feeder == 1 | 
+                           Leaf.litter.and.propagule.feeder == 1, na.rm = TRUE),
+    n_suspension_feeders = sum(Suspension.feeder == 1, na.rm = TRUE),
+    n_predators = sum(Predator == 1, na.rm = TRUE),
+    abs_latitude = abs(Latitude),
+    .groups = "drop"
+  )
+summary(site_summary)
+```
+
+Model 1
+
+```{r}
+model1_lm <- lm(species_richness ~ abs_latitude, data = site_summary)
+summary(model1_lm)
+AIC(model1_lm)
+```
+
+Model 1 is a linear model of species richness to latitude. Species richness is count data and latitube as an absolute value.
+
+# model 2 Poisson
+
+```{r}
+model2_glm_poisson <- glm(species_richness ~ abs_latitude, 
+                          data = site_summary, 
+                          family = poisson(link = "log"))
+
+summary(model2_glm_poisson)
+AIC(model2_glm_poisson)
+```
+ 
+Species richness is count data and Poisson is appropriate for count data.
+
+
+# Model 3 Proportion Burrowing Species vs. Latitude
+
+```{r}
+
+site_summary <- site_summary %>%
+  mutate(prop_burrowers = n_burrowers / species_richness)
+
+model3_glm_binom <- glm(prop_burrowers ~ abs_latitude, 
+                        data = site_summary,
+                        family = binomial(link = "logit"),
+                        weights = species_richness)
+
+summary(model3_glm_binom)
+```
+
+This is a test whether burrowing species is more common at higher latitudes. This is a binomial distribution. 
+
+
